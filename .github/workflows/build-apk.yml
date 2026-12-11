@@ -32,6 +32,43 @@ jobs:
           npx cap add android
           npx cap sync android
 
+      - name: Apply Custom App Icon (icon.png)
+        run: |
+          if [ -f "icon.png" ]; then
+            python3 -m pip install --quiet pillow
+            python3 - << 'EOF'
+          import os
+          from PIL import Image
+
+          src = Image.open("icon.png").convert("RGBA")
+          sizes = {
+              "mipmap-mdpi": 48,
+              "mipmap-hdpi": 72,
+              "mipmap-xhdpi": 96,
+              "mipmap-xxhdpi": 144,
+              "mipmap-xxxhdpi": 192,
+          }
+          res_dir = "android/app/src/main/res"
+          for folder, px in sizes.items():
+              target_dir = os.path.join(res_dir, folder)
+              if os.path.isdir(target_dir):
+                  resized = src.resize((px, px), Image.Resampling.LANCZOS)
+                  resized.save(os.path.join(target_dir, "ic_launcher.png"), "PNG")
+                  resized.save(os.path.join(target_dir, "ic_launcher_round.png"), "PNG")
+                  fg_px = int(px * 1.5)
+                  canvas = Image.new("RGBA", (fg_px, fg_px), (0, 0, 0, 0))
+                  inner = src.resize((px, px), Image.Resampling.LANCZOS)
+                  offset = (fg_px - px) // 2
+                  canvas.paste(inner, (offset, offset), inner)
+                  canvas.save(os.path.join(target_dir, "ic_launcher_foreground.png"), "PNG")
+
+          bg_xml = os.path.join(res_dir, "values", "ic_launcher_background.xml")
+          if os.path.isfile(bg_xml):
+              with open(bg_xml, "w", encoding="utf-8") as f:
+                  f.write('<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">#0F5132</color>\n</resources>\n')
+          EOF
+          fi
+
       - name: Build Debug APK
         run: |
           cd android
@@ -41,5 +78,5 @@ jobs:
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: dzikir-doa-harian-apk
+          name: dzikir-doa-yasin-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
